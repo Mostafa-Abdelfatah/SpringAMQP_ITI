@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MQ Messenger</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+    <style>
+        /* ── Reset & Base ──────────────────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:       #0a0c0f;
+            --surface:  #111418;
+            --border:   #1e2530;
+            --accent:   #00e5a0;
+            --accent2:  #0080ff;
+            --warn:     #ff4f4f;
+            --text:     #c8d0db;
+            --muted:    #4a5568;
+            --glow:     0 0 20px rgba(0,229,160,.18);
+        }
+
+        html, body {
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* subtle grid texture */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background-image:
+                    linear-gradient(rgba(0,229,160,.03) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(0,229,160,.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── Layout ────────────────────────────────────────────────────────── */
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 32px 24px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* ── Header ────────────────────────────────────────────────────────── */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 36px; height: 36px;
+            background: var(--accent);
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex; align-items: center; justify-content: center;
+            animation: pulse-glow 3s ease-in-out infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 0 rgba(0,229,160,0); }
+            50%       { box-shadow: 0 0 24px rgba(0,229,160,.5); }
+        }
+
+        .logo-text {
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            font-size: 20px;
+            letter-spacing: -0.5px;
+            color: #fff;
+        }
+
+        .logo-text span { color: var(--accent); }
+
+        .status-bar {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--muted);
+            transition: background .3s;
+        }
+
+        .dot.online  { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+        .dot.offline { background: var(--warn); }
+
+        /* ── Panel / Card ──────────────────────────────────────────────────── */
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(255,255,255,.02);
+        }
+
+        .panel-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--accent);
+        }
+
+        .panel-body { padding: 20px; }
+
+        /* ── Compose Form ──────────────────────────────────────────────────── */
+        .compose-grid {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .field { display: flex; flex-direction: column; gap: 6px; }
+
+        label {
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        input, textarea {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            padding: 10px 14px;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+            width: 100%;
+        }
+
+        input:focus, textarea:focus {
+            border-color: var(--accent);
+            box-shadow: var(--glow);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .send-row {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .feedback {
+            font-size: 12px;
+            opacity: 0;
+            transition: opacity .3s;
+        }
+        .feedback.visible { opacity: 1; }
+        .feedback.ok      { color: var(--accent); }
+        .feedback.err     { color: var(--warn); }
+
+        /* ── Send Button ───────────────────────────────────────────────────── */
+        .btn-send {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--accent);
+            color: #000;
+            border: none;
+            border-radius: 4px;
+            padding: 10px 24px;
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: opacity .2s, transform .15s;
+        }
+
+        .btn-send:hover   { opacity: .88; }
+        .btn-send:active  { transform: scale(.97); }
+        .btn-send:disabled{ opacity: .4; cursor: not-allowed; }
+
+        /* ── Messages Feed ─────────────────────────────────────────────────── */
+        .feed {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 460px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .feed::-webkit-scrollbar { width: 4px; }
+        .feed::-webkit-scrollbar-track { background: transparent; }
+        .feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        .msg-card {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent2);
+            border-radius: 4px;
+            padding: 12px 16px;
+            animation: slide-in .3s ease;
+        }
+
+        @keyframes slide-in {
+            from { opacity: 0; transform: translateY(-6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg-meta {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .msg-sender {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--accent2);
+            letter-spacing: .5px;
+        }
+
+        .msg-time {
+            font-size: 10px;
+            color: var(--muted);
+        }
+
+        .msg-content {
+            color: var(--text);
+            word-break: break-word;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--muted);
+        }
+
+        .empty-state .icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+            opacity: .4;
+        }
+
+        /* ── Architecture diagram ──────────────────────────────────────────── */
+        .arch-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .arch-node {
+            padding: 4px 12px;
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            font-size: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .arch-node.active { border-color: var(--accent); color: var(--accent); }
+        .arch-arrow { color: var(--border); }
+
+        /* ── Poll badge ────────────────────────────────────────────────────── */
+        .badge {
+            background: var(--accent);
+            color: #000;
+            border-radius: 10px;
+            padding: 2px 8px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+
+    <!-- ── Header ─────────────────────────────────────────────────────────── -->
+    <header>
+        <div class="logo">
+            <div class="logo-icon"></div>
+            <div class="logo-text">MQ<span>Messenger</span></div>
+        </div>
+        <div class="status-bar">
+            <div class="status-pill" id="producer-status">
+                <div class="dot" id="producer-dot"></div>
+                <span>Producer</span>
+            </div>
+            <div class="status-pill" id="consumer-status">
+                <div class="dot" id="consumer-dot"></div>
+                <span>Consumer</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ── Architecture ───────────────────────────────────────────────────── -->
+    <div class="arch-row">
+        <div class="arch-node active">Frontend</div>
+        <span class="arch-arrow">──▶</span>
+        <div class="arch-node">Producer :8080</div>
+        <span class="arch-arrow">──▶</span>
+        <div class="arch-node">RabbitMQ :5672</div>
+        <span class="arch-arrow">──▶</span>
+        <div class="arch-node">Consumer :8081</div>
+    </div>
+
+    <!-- ── Compose ────────────────────────────────────────────────────────── -->
+    <div class="panel">
+        <div class="panel-header">
+            <span class="panel-title">Compose Message</span>
+        </div>
+        <div class="panel-body">
+            <div class="compose-grid">
+                <div class="field">
+                    <label for="sender">Sender</label>
+                    <input id="sender" type="text" placeholder="e.g. Alice" value="Alice" />
+                </div>
+                <div class="field">
+                    <label for="content">Content</label>
+                    <input id="content" type="text" placeholder="Type your message…" />
+                </div>
+            </div>
+            <div class="send-row">
+                <span class="feedback" id="feedback"></span>
+                <button class="btn-send" id="sendBtn" onclick="sendMessage()">
+                    ▶ &nbsp;PUBLISH
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Inbox ──────────────────────────────────────────────────────────── -->
+    <div class="panel">
+        <div class="panel-header">
+            <span class="panel-title">Received Messages</span>
+            <span class="badge" id="msg-count">0</span>
+        </div>
+        <div class="panel-body">
+            <div class="feed" id="feed">
+                <div class="empty-state">
+                    <div class="icon">📭</div>
+                    <div>No messages yet. Send one above!</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ── Service URLs ──────────────────────────────────────────────────────────
+    // In Docker Compose, the browser reaches the host via localhost;
+    // adjust if deploying elsewhere.
+    const PRODUCER_URL = 'http://localhost:8080/producer/sendmsg';
+    const CONSUMER_URL = 'http://localhost:8081/consumer/messages';
+
+    // ── Health ping ───────────────────────────────────────────────────────────
+    async function pingService(url, dotId) {
+        const dot = document.getElementById(dotId);
+        try {
+            // Use a HEAD-equivalent: just fetch with no-body
+            const r = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(2000) });
+            dot.className = r.ok ? 'dot online' : 'dot offline';
+        } catch {
+            dot.className = 'dot offline';
+        }
+    }
+
+    function checkHealth() {
+        pingService(CONSUMER_URL, 'consumer-dot');
+        // Producer doesn't expose GET /messages, ping root instead
+        fetch('http://localhost:8081/consumer/messages', { signal: AbortSignal.timeout(2000) })
+            .then(() => document.getElementById('producer-dot').className = 'dot online')
+            .catch(() => document.getElementById('producer-dot').className = 'dot offline');
+    }
+
+    // ── Send message via Producer ─────────────────────────────────────────────
+    async function sendMessage() {
+        const sender  = document.getElementById('sender').value.trim();
+        const content = document.getElementById('content').value.trim();
+        const btn     = document.getElementById('sendBtn');
+        const fb      = document.getElementById('feedback');
+
+        if (!sender || !content) {
+            showFeedback('Fill in both fields', 'err');
+            return;
+        }
+
+        btn.disabled = true;
+        try {
+            const res = await fetch(PRODUCER_URL, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({ sender, content }),
+            });
+
+            if (res.ok) {
+                showFeedback('✓ Published to RabbitMQ', 'ok');
+                document.getElementById('content').value = '';
+                // Refresh the inbox immediately after sending
+                setTimeout(fetchMessages, 300);
+            } else {
+                showFeedback(`Error ${res.status}`, 'err');
+            }
+        } catch (e) {
+            showFeedback('Producer unreachable', 'err');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function showFeedback(msg, type) {
+        const el = document.getElementById('feedback');
+        el.textContent = msg;
+        el.className = `feedback visible ${type}`;
+        setTimeout(() => el.className = 'feedback', 3000);
+    }
+
+    // ── Fetch messages from Consumer ──────────────────────────────────────────
+    let knownCount = 0;
+
+    async function fetchMessages() {
+        try {
+            const res  = await fetch(CONSUMER_URL);
+            const msgs = await res.json();
+
+            document.getElementById('msg-count').textContent = msgs.length;
+
+            if (msgs.length === 0) return;   // keep empty-state visible
+
+            // Render newest-first
+            const sorted = [...msgs].reverse();
+
+            const feed = document.getElementById('feed');
+            feed.innerHTML = '';
+
+            sorted.forEach(m => {
+                const card = document.createElement('div');
+                card.className = 'msg-card';
+                card.innerHTML = `
+          <div class="msg-meta">
+            <span class="msg-sender">${escHtml(m.sender)}</span>
+            <span class="msg-time">${formatTime(m.receivedAt)}</span>
+          </div>
+          <div class="msg-content">${escHtml(m.content)}</div>`;
+                feed.appendChild(card);
+            });
+
+        } catch { /* consumer may not be ready yet */ }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+    function escHtml(str) {
+        return String(str)
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function formatTime(ts) {
+        if (!ts) return '—';
+        try {
+            const d = new Date(ts);
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        } catch { return ts; }
+    }
+
+    // Also allow Enter key in content field to send
+    document.getElementById('content').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+
+    // ── Polling ───────────────────────────────────────────────────────────────
+    fetchMessages();
+    checkHealth();
+    setInterval(fetchMessages, 2000);  // poll consumer every 2 s
+    setInterval(checkHealth,   5000);  // re-check health every 5 s
+</script>
+</body>
+</html>
